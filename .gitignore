@@ -1,0 +1,32 @@
+# Rust / Cargo build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# IDE and Editor configurations
+.idea/
+.vscode/
+*.iml
+*.sublime-project
+*.sublime-workspace
+.vs/
+*.swp
+*.swo
+
+# Operating System files
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+
+# Temporary files and test artifacts
+*.tmp
+*.log
+temp/
+tmp/
+dist/
+output/
+
+# Packaging installers
+*.msi

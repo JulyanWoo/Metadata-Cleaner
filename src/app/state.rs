@@ -67,7 +67,7 @@ impl Default for AppState {
             files: Vec::new(),
             selected_file_id: None,
             clean_options: CleanOptions::default(),
-            destination_mode: OutputDestinationMode::SameFolderCleanSuffix,
+            destination_mode: OutputDestinationMode::CustomFolder,
             custom_output_dir: None,
             overwrite_confirmed: false,
             is_processing: false,

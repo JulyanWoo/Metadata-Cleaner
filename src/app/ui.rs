@@ -120,6 +120,25 @@ impl MetadataCleanerApp {
             return;
         }
 
+        if self.state.destination_mode == OutputDestinationMode::CustomFolder
+            && self.state.custom_output_dir.is_none()
+        {
+            let Some(folder) = rfd::FileDialog::new()
+                .set_title("Elegir carpeta para las imágenes limpias")
+                .pick_folder()
+            else {
+                return;
+            };
+            self.state.custom_output_dir = Some(folder);
+        }
+        if self.state.destination_mode == OutputDestinationMode::Overwrite
+            && !self.state.overwrite_confirmed
+        {
+            self.state.summary_message = Some("Confirma la sobrescritura o elige otra carpeta de destino.".to_string());
+            return;
+        }
+        self.state.is_processing = true;
+
         let paths: Vec<PathBuf> = self.state.files.iter()
             .filter(|f| file_ids.contains(&f.id))
             .map(|f| f.path.clone())
@@ -236,50 +255,58 @@ impl eframe::App for MetadataCleanerApp {
             ui.add_space(6.0);
 
             // 2. Control Toolbar & Cleaning Mode Selector
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Modo de limpieza:").strong());
                 ui.radio_value(&mut self.state.clean_options.mode, CleanMode::AiOnly, "Solo huellas de IA");
                 ui.radio_value(&mut self.state.clean_options.mode, CleanMode::DeepClean, "Limpieza profunda");
                 ui.radio_value(&mut self.state.clean_options.mode, CleanMode::Normalize, "Normalización");
 
-                ui.separator();
+            });
 
-                ui.label(RichText::new("Destino:").strong());
-                egui::ComboBox::from_id_salt("dest_mode")
-                    .selected_text(match self.state.destination_mode {
-                        OutputDestinationMode::SameFolderCleanSuffix => "Junto al original (_clean)",
-                        OutputDestinationMode::CustomFolder => "Carpeta personalizada",
-                        OutputDestinationMode::Overwrite => "Sobrescribir original",
-                    })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.state.destination_mode,
-                            OutputDestinationMode::SameFolderCleanSuffix,
-                            "Junto al original (_clean)",
-                        );
-                        ui.selectable_value(
-                            &mut self.state.destination_mode,
-                            OutputDestinationMode::CustomFolder,
-                            "Carpeta personalizada",
-                        );
-                        ui.selectable_value(
-                            &mut self.state.destination_mode,
-                            OutputDestinationMode::Overwrite,
-                            "Sobrescribir original (¡Precaución!)",
-                        );
-                    });
+            ui.add_space(6.0);
+            ui.add_enabled_ui(!self.state.is_processing, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("Guardar imágenes limpias en:").strong());
+                    egui::ComboBox::from_id_salt("dest_mode")
+                        .selected_text(match self.state.destination_mode {
+                            OutputDestinationMode::SameFolderCleanSuffix => "Junto al original (_clean)",
+                            OutputDestinationMode::CustomFolder => "Otra carpeta",
+                            OutputDestinationMode::Overwrite => "Sobrescribir original",
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut self.state.destination_mode,
+                                OutputDestinationMode::SameFolderCleanSuffix,
+                                "Junto al original (_clean)",
+                            );
+                            ui.selectable_value(
+                                &mut self.state.destination_mode,
+                                OutputDestinationMode::CustomFolder,
+                                "Otra carpeta",
+                            );
+                            ui.selectable_value(
+                                &mut self.state.destination_mode,
+                                OutputDestinationMode::Overwrite,
+                                "Sobrescribir original (¡Precaución!)",
+                            );
+                        });
 
-                if self.state.destination_mode == OutputDestinationMode::CustomFolder {
-                    if ui.button("Elegir carpeta...").clicked() {
-                        if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-                            self.state.custom_output_dir = Some(folder);
+                    if self.state.destination_mode == OutputDestinationMode::CustomFolder {
+                        if ui.button("Elegir carpeta...").clicked() {
+                            if let Some(folder) = rfd::FileDialog::new().set_title("Elegir carpeta para las imágenes limpias").pick_folder() {
+                                self.state.custom_output_dir = Some(folder);
+                            }
                         }
+                    } else if self.state.destination_mode == OutputDestinationMode::Overwrite {
+                        ui.checkbox(&mut self.state.overwrite_confirmed, "Confirmo sobrescribir");
                     }
-                    if let Some(ref d) = self.state.custom_output_dir {
-                        ui.label(RichText::new(format!("{}", d.display())).size(11.0).italics());
+                });
+                if self.state.destination_mode == OutputDestinationMode::CustomFolder {
+                    if let Some(ref dir) = self.state.custom_output_dir {
+                        ui.label(format!("Destino: {}", dir.display()));
+                    } else {
+                        ui.label("Elige una carpeta. Los originales se conservarán y los resultados se guardarán allí con el sufijo _clean.");
                     }
-                } else if self.state.destination_mode == OutputDestinationMode::Overwrite {
-                    ui.checkbox(&mut self.state.overwrite_confirmed, "Confirmo sobrescribir");
                 }
             });
 

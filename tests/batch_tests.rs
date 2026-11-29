@@ -91,3 +91,30 @@ fn test_batch_processing_and_cancellation() {
     }
     let _ = fs::remove_dir(&temp_dir);
 }
+
+#[test]
+fn test_custom_destination_keeps_source_folder_unchanged() {
+    let root = std::env::temp_dir().join(format!("ai_cleaner_destination_{}", std::process::id()));
+    let source = root.join("originals");
+    let destination = root.join("results");
+    fs::create_dir_all(&source).unwrap();
+    let input = source.join("photo.png");
+    let original = common::create_chatgpt_test_png();
+    fs::write(&input, &original).unwrap();
+    let (tx, rx) = unbounded();
+    BatchProcessor::process_batch(
+        vec![input.clone()], CleanOptions::default(), Some(destination.clone()), false,
+        Arc::new(AtomicBool::new(false)), tx,
+    );
+    let reports: Vec<_> = rx.try_iter().filter_map(|event| match event {
+        BatchEvent::FileCompleted(report) => Some(report),
+        _ => None,
+    }).collect();
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].status.is_success());
+    assert_eq!(reports[0].output_path, destination.join("photo_clean.png"));
+    assert!(destination.join("photo_clean.png").is_file());
+    assert_eq!(fs::read(&input).unwrap(), original);
+    assert_eq!(fs::read_dir(&source).unwrap().count(), 1);
+    fs::remove_dir_all(&root).unwrap();
+}
